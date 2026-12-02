@@ -3,6 +3,7 @@
 「Emerald Woods」（Slashware）の Windows 版を日本語で遊べるようにする、非公式のファンメイド日本語化パッチです。
 開発元・販売元とは関係ありません。
 
+- ゲーム本家のページ: https://slash.itch.io/emerald-woods
 - サイト（紹介・入れ方）: https://higesho.github.io/emeraldwoods-ja/
 - ダウンロード: [リリース](https://github.com/higesho/emeraldwoods-ja/releases/latest) の `EmeraldWoods_JP.zip`
 - 日本語化プロジェクトの一覧: https://higesho.github.io/ja/
