@@ -76,3 +76,57 @@
     };
   };
 })();
+
+// XInput（Xbox 系）のパッドで遊べるようにする。ボタンをキーボードのキーに置き換えて、ゲームのキー入力に渡す。
+//   左スティック・十字キー: 移動・選択（斜めはテンキーの 7/9/1/3）
+//   A: Enter（決定・道具を使う）  B: Esc（戻る）  X: Space（行動メニュー）  Y: U（使う）
+//   LB/RB: 探索中は Shift+Tab/Tab（道具の切り替え）、メニューでは PageUp/PageDown  LT: Shift（押しながら）  RT: R（置く）
+//   View: B（建築）  Menu: Esc（設定）  右スティック押し込み: V（表示切替）
+(function () {
+  var held = {};
+  function key(k, down) {
+    if (!k || !!held[k] === down) return;
+    held[k] = down;
+    var f = down ? document.onkeydown : document.onkeyup;
+    if (f) try { f.call(document, { keyCode: k, preventDefault: function () {} }); } catch (e) {}
+  }
+  addEventListener('blur', function () { held = {}; });
+  function loop() {
+    requestAnimationFrame(loop);
+    var ut = window.ut, pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (!ut || !document.onkeydown) return;
+    var BTN = [ut.KEY_ENTER, ut.KEY_ESCAPE, ut.KEY_SPACE, ut.KEY_U, ut.KEY_PAGE_UP, ut.KEY_PAGE_DOWN, ut.KEY_SHIFT, ut.KEY_R,
+      ut.KEY_B, ut.KEY_ESCAPE, 0, ut.KEY_V];
+    // 探索中の PageUp/PageDown は斜め移動にもなるので、Tab を使う
+    var g = window.Game, mode = g && g.input && g.input.peekMode ? g.input.peekMode() : -1;
+    if (mode === 3 || mode === 15) { BTN[4] = ut.KEY_TAB; BTN[5] = ut.KEY_TAB; }
+    var want = {}, any = false;
+    for (var i = 0; i < pads.length; i++) {
+      var p = pads[i];
+      if (!p || !p.connected || p.mapping !== 'standard') continue;
+      any = true;
+      var b = p.buttons, dx = 0, dy = 0;
+      for (var j = 0; j < BTN.length; j++) if (BTN[j] && b[j] && (b[j].pressed || b[j].value > 0.5)) want[BTN[j]] = 1;
+      if (BTN[4] === ut.KEY_TAB && b[4] && b[4].pressed) want[ut.KEY_SHIFT] = 1; // LB = Shift+Tab
+      if (b[12] && b[12].pressed) dy = -1;
+      if (b[13] && b[13].pressed) dy = 1;
+      if (b[14] && b[14].pressed) dx = -1;
+      if (b[15] && b[15].pressed) dx = 1;
+      var x = p.axes[0] || 0, y = p.axes[1] || 0;
+      if (!dx && !dy && x * x + y * y > 0.36) {
+        // 8 方向に分ける（45 度ずつ）
+        var s = Math.round(Math.atan2(y, x) / (Math.PI / 4));
+        dx = Math.round(Math.cos(s * Math.PI / 4));
+        dy = Math.round(Math.sin(s * Math.PI / 4));
+      }
+      if (dx && dy) want[dy < 0 ? (dx < 0 ? ut.KEY_NUMPAD7 : ut.KEY_NUMPAD9) : (dx < 0 ? ut.KEY_NUMPAD1 : ut.KEY_NUMPAD3)] = 1;
+      else if (dx) want[dx < 0 ? ut.KEY_LEFT : ut.KEY_RIGHT] = 1;
+      else if (dy) want[dy < 0 ? ut.KEY_UP : ut.KEY_DOWN] = 1;
+    }
+    if (!any && !Object.keys(held).some(function (k) { return held[k]; })) return;
+    for (var k in held) if (held[k] && !want[k]) key(+k, false);
+    if (want[ut.KEY_SHIFT]) key(ut.KEY_SHIFT, true); // Shift を先に押す
+    for (var w in want) key(+w, true);
+  }
+  requestAnimationFrame(loop);
+})();
